@@ -4,6 +4,7 @@
 // It never deletes the output directory itself — on the grader /output is a
 // mount point, so only the file inside it is written.
 
+import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -32,3 +33,14 @@ if (!existsSync(OUT_DIR)) mkdirSync(OUT_DIR, { recursive: true });
 copyFileSync(SRC, DEST);
 console.log(`copied entry.png (${buf.length} bytes, ${width}x${height}) -> ${DEST}`);
 console.log(`verify: ${statSync(DEST).size} bytes on disk`);
+
+// Prove the copy is byte-identical: hash both sides and refuse a mismatch,
+// so a partial write can never pass as a valid entry.
+const digest = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex');
+const srcHash = digest(SRC.pathname);
+const dstHash = digest(DEST);
+if (srcHash !== dstHash) {
+  console.error(`copy mismatch: source ${srcHash} != output ${dstHash}`);
+  process.exit(1);
+}
+console.log(`verified identical sha256 ${srcHash}`);
